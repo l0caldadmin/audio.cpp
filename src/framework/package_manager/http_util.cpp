@@ -7,7 +7,9 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <memory>
 #include <stdexcept>
+#include <system_error>
 
 namespace engine::package_manager::detail {
 
@@ -19,8 +21,18 @@ std::string lower(std::string value) {
 }
 
 std::string getenv_text(const char * name) {
+#ifdef _MSC_VER
+    char * buffer = nullptr;
+    const auto error = _dupenv_s(&buffer, nullptr, name);
+    std::unique_ptr<char, decltype(&std::free)> value(buffer, &std::free);
+    if (error != 0) {
+        throw std::system_error(error, std::generic_category(), "failed to read environment variable");
+    }
+    return value ? std::string(value.get()) : std::string{};
+#else
     const char * value = std::getenv(name);
     return value == nullptr ? std::string{} : std::string(value);
+#endif
 }
 
 std::string huggingface_token() {

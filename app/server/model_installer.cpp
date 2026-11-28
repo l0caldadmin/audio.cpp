@@ -9,11 +9,13 @@
 #include <cstdlib>
 #include <fstream>
 #include <map>
+#include <memory>
 #include <mutex>
 #include <random>
 #include <sstream>
 #include <stdexcept>
 #include <string_view>
+#include <system_error>
 #include <thread>
 
 namespace minitts::server {
@@ -87,7 +89,18 @@ std::string shell_quote(const std::string & value) {
 }
 
 std::string python_command() {
-    if (const char * configured = std::getenv("AUDIOCPP_PYTHON")) {
+#ifdef _MSC_VER
+    char * buffer = nullptr;
+    const auto error = _dupenv_s(&buffer, nullptr, "AUDIOCPP_PYTHON");
+    std::unique_ptr<char, decltype(&std::free)> env_value(buffer, &std::free);
+    if (error != 0) {
+        throw std::system_error(error, std::generic_category(), "failed to read AUDIOCPP_PYTHON");
+    }
+    const char * configured = env_value.get();
+#else
+    const char * configured = std::getenv("AUDIOCPP_PYTHON");
+#endif
+    if (configured) {
         const std::string value(configured);
         validate_argument(value, "AUDIOCPP_PYTHON");
         return shell_quote(value);
