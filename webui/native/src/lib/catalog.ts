@@ -65,15 +65,16 @@ const specsByFamily = new Map(Object.values(specModules).map((spec) => [spec.fam
 export const modelCapabilities = Object.fromEntries(Object.values(specModules).map(spec =>
   [spec.family, [...new Set(Object.values(spec.capabilities || {}).flat())]])) as Record<string, string[]>;
 const exposeAllGgufPackageFamilies = new Set([
+  'gigaedge_tts', 'bs_roformer', 'qwen_audio_jev',
   'zonos2', 'zonos3',
-  'haas_asr', 'lfm_d1_omni', 'nemotron_transcribe', 'phonon2_asr',
+  'fluid_speech', 'haas_asr', 'lfm_d1_omni', 'nemotron_transcribe', 'phonon2_asr',
   'pocket_tts_small', 'realtime_reuse', 'underdog_bark3', 'lfm3_audio',
   'ming3_tts',
   'ming3_audio',
   'latentsync',
   'xtts_v2',
   'canary_asr',
-  'cohere_asr',
+  'cohere_asr', 'cohere_asr2',
   'moss_transcribe_diarize',
   'confucius4_r2t2',
   'audiosr',
@@ -85,6 +86,7 @@ const exposeAllGgufPackageFamilies = new Set([
   'irodori_tts',
   'kitten_tts2',
   'kokoro_tts',
+  'libra_tts',
   'meanvc2',
   'midashenglm_gen',
   'sanotts',
@@ -179,7 +181,7 @@ function exposedPackageRank(entry: PackageEntry, selectedId?: string): number {
 }
 
 function packageLabel(entry: PackageEntry): string {
-  if (entry.family === 'zonos3') return entry.display_name || entry.id;
+  if (entry.family === 'zonos3' || entry.family === 'cohere_asr2') return entry.display_name || entry.id;
   if (entry.family === 'pocket_tts_small') {
     return (entry.display_name || entry.id).replace('PocketTTS Small English ', '').replace(' GGUF', '');
   }
@@ -259,6 +261,7 @@ function packageModelPath(entry: PackageEntry): string {
 function installChoices(entry: CatalogEntry): InstallPackageChoice[] {
   if (['maya1', 'gigaam_asr', 'samsone', 'sam_audio', 'tone_color_vc', 'moss_ttsd', 'moss_voicegen',
     'mossformer2', 'mulacover', 'moss_soundeffect', 'm5_tts',
+    'ditto', 'talkinghead', 'kale_tts',
     'kugelaudio', 'crisperwhisper', 'index_echo', 'audio_flamingo', 'owsm', 'owsm_ctc', 'reuse', 'sidon', 'smart_turn'].includes(entry.family)) {
     const stem = (entry.download_id || '').replace(/_(?:q8_0|q4_k|bf16|f16|f32|orig)(?:_codec_f16(?:_decode)?)?$/, '');
     return packages.filter((candidate) => candidate.family === entry.family && candidate.format === 'gguf' &&

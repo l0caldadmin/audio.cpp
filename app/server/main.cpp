@@ -1,5 +1,7 @@
 #include "config.h"
+#include "cors.h"
 #include "http.h"
+#include "omp_threads.h"
 #include "runtime.h"
 #include "parallel_runtime.h"
 #include "parallel_http.h"
@@ -12,6 +14,7 @@
 #include "engine/framework/core/load_progress.h"
 #include "engine/framework/debug/trace.h"
 
+#include <atomic>
 #include <csignal>
 #include <filesystem>
 #include <iostream>
@@ -20,6 +23,12 @@
 #include <string>
 #include <utility>
 #include <vector>
+
+#if defined(_WIN32)
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
+#endif
 
 namespace {
 
@@ -32,6 +41,46 @@ void request_shutdown(int) {
 bool shutdown_requested() {
     return g_shutdown_requested != 0;
 }
+
+#if defined(_WIN32)
+
+// Closing the console window (or a logoff/shutdown) arrives as a console control
+// event, not as SIGINT/SIGTERM, so the runtime terminated the server with
+// 0xC000013A and the log stopped mid-run without a shutdown line. Route these
+// events through the same shutdown flag the signal handlers set, wait for the
+// serve loop to unwind, flush the log and exit with code 0.
+std::atomic<bool> g_shutdown_finished{false};
+
+BOOL WINAPI console_control_handler(DWORD type) {
+    switch (type) {
+    case CTRL_C_EVENT:
+    case CTRL_BREAK_EVENT:
+    case CTRL_CLOSE_EVENT:
+    case CTRL_LOGOFF_EVENT:
+    case CTRL_SHUTDOWN_EVENT:
+        break;
+    default:
+        return FALSE;
+    }
+    g_shutdown_requested = 1;
+    engine::debug::log_message(
+        engine::debug::LogLevel::Info,
+        "server",
+        "console control event received; shutting down");
+    // Windows allows roughly five seconds for CTRL_CLOSE_EVENT before the process
+    // is terminated, so poll in short slices and stay well under that budget.
+    for (int elapsed_ms = 0; elapsed_ms < 4000; elapsed_ms += 100) {
+        if (g_shutdown_finished.load(std::memory_order_acquire)) {
+            break;
+        }
+        Sleep(100);
+    }
+    engine::debug::reset_logging();
+    ExitProcess(0);
+    return TRUE;
+}
+
+#endif  // _WIN32
 
 std::optional<std::string> arg_value(int argc, char ** argv, const std::string & name) {
     for (int i = 1; i + 1 < argc; ++i) {
@@ -118,6 +167,10 @@ void print_help() {
         << "  --device-name <name>             select backend device by ggml name (e.g. CUDA0) or unique description substring\n"
         << "  --list-devices                   list available backend devices and exit; add --json\n"
         << "                                   for PCI ids and free/total memory as JSON\n"
+        << "  --output-gain-db <dB>            Output gain; default 0 (no processing)\n"
+        << "  --peak-policy <policy>           hard_clip (default) or lookahead\n"
+        << "  --ceiling-dbfs <dBFS>            Lookahead ceiling; default -1\n"
+        << "  --threads <n>                    GGML and OpenMP threads; default 4, matching the CLI\n"
         << "  --busy-timeout-ms <ms>           fail a request with 503 when the model has been\n"
         << "                                   busy this long; default 300000, 0 disables\n"
         << "  --max-loaded-models <n>          keep at most n models resident in memory, unloading\n"
@@ -135,8 +188,8 @@ void print_help() {
         << "  --voice-dir <directory>          override the shared reference voice library directory\n"
         << "  --frontend-listener <name>       opt-in frontend transport listener, e.g. https or websocket\n"
         << "  --frontend-option key=value      listener-specific option; may be repeated\n"
-        << "  --cors-origins \"*\"              experimental; disabled by default. Allows browser\n"
-        << "                                   requests from any origin for trusted local demos only\n"
+        << "  --cors-origins <origins>         experimental; disabled by default. Use \"*\" or a\n"
+        << "                                   comma-separated list of http(s)://host[:port] origins\n"
         << "  --load-progress 0|1              with --log/--log-file, emit model-load progress keys\n"
         << "                                   (runtime.load.phase, <store>.weights.upload_progress,\n"
         << "                                   server.load.progress); default 0 (no new log lines)\n"
@@ -232,12 +285,20 @@ int main(int argc, char ** argv) {
         // handle_client already unwinds cleanly, instead of taking the process down.
         std::signal(SIGPIPE, SIG_IGN);
 #endif
+#if defined(_WIN32)
+        SetConsoleCtrlHandler(console_control_handler, TRUE);
+#endif
 
         auto config = config_path.has_value()
             ? minitts::server::parse_server_config(*config_path, parallel_jobs)
             : minitts::server::ServerConfig{};
         if (!config_path.has_value() && !has_arg(argc, argv, "--model")) {
             config.lazy_load = true;
+        }
+        config.audio_output = minitts::cli::audio_output_options_from_cli(argc, argv, config.audio_output);
+        for (auto & model : config.models) {
+            if (model.audio_output)
+                model.audio_output = minitts::cli::audio_output_options_from_cli(argc, argv, *model.audio_output);
         }
         if (ui_requested) {
             config.ui_enabled = true;
@@ -333,12 +394,11 @@ int main(int argc, char ** argv) {
         if (config.frontend_listener.empty() && !config.frontend_options.empty()) {
             throw std::runtime_error("--frontend-option requires --frontend-listener");
         }
-        if (!(config.cors_origins == "*" || config.cors_origins == "")) {
-            throw std::runtime_error("--cors-origins must be '*' (allow all origins) or '' (disabled)");
-        }
+        (void) minitts::server::CorsOriginPolicy::parse(config.cors_origins);
         if (config.threads <= 0) {
             throw std::runtime_error("--threads must be positive");
         }
+        minitts::server::apply_omp_num_threads(config.threads);
         if (config.busy_timeout_ms < 0) {
             throw std::runtime_error("--busy-timeout-ms must be >= 0 (0 disables the guard)");
         }
@@ -395,6 +455,9 @@ int main(int argc, char ** argv) {
             minitts::server::ServerState state(config, std::filesystem::current_path(), ui_resource_anchor);
             serve(state);
         }
+#if defined(_WIN32)
+        g_shutdown_finished.store(true, std::memory_order_release);
+#endif
         return 0;
     } catch (const std::exception & ex) {
         std::cerr << "audiocpp_server failed: " << ex.what() << "\n";

@@ -11,6 +11,7 @@
 #include "engine/models/irodori_tts/schedule.h"
 #include "engine/models/irodori_tts/condition_encoder.h"
 #include "engine/models/irodori_tts/rf_dit.h"
+#include "engine/framework/io/text.h"
 
 #include <ggml.h>
 #include <utf8proc.h>
@@ -112,6 +113,17 @@ runtime::SessionOptions require_supported_session_options(
   return options;
 }
 
+// Duration options keep double precision, as in the Python runtime.
+std::optional<double> parse_duration_option(
+    const std::unordered_map<std::string, std::string> &options,
+    std::string_view key) {
+  // The shared parser rejects malformed values.
+  if (!runtime::parse_float_option(options, {key})) {
+    return std::nullopt;
+  }
+  return std::stod(*runtime::find_option(options, {key}));
+}
+
 std::unordered_map<std::string, std::string> normalize_request_options(
     std::unordered_map<std::string, std::string> options) {
   return runtime::apply_option_v1_compatibility(
@@ -200,22 +212,22 @@ generation_options_from_request(const runtime::TaskRequest &request,
     options.guidance_max_t = *value;
   }
   if (const auto value =
-          runtime::parse_float_option(request.options, {"duration_scale"})) {
+          parse_duration_option(request.options, "duration_scale")) {
     options.duration_scale = *value;
   }
   if (const auto value =
-          runtime::parse_float_option(request.options, {"duration_sec"})) {
-    if (*value > 0.0F) {
+          parse_duration_option(request.options, "duration_sec")) {
+    if (*value > 0.0) {
       options.duration_seconds = *value;
       options.duration_seconds_specified = true;
     }
   }
   if (const auto value =
-          runtime::parse_float_option(request.options, {"min_duration_sec"})) {
+          parse_duration_option(request.options, "min_duration_sec")) {
     options.min_seconds = *value;
   }
   if (const auto value =
-          runtime::parse_float_option(request.options, {"max_duration_sec"})) {
+          parse_duration_option(request.options, "max_duration_sec")) {
     options.max_seconds = *value;
   }
   if (const auto value = runtime::parse_u32_option(request.options, {"seed"})) {
@@ -614,14 +626,6 @@ std::string trim_ascii(std::string text) {
                            text.back() == '\r' || text.back() == '\t')) {
     text.pop_back();
   }
-  return text;
-}
-
-std::string lower_ascii(std::string text) {
-  std::transform(text.begin(), text.end(), text.begin(),
-                 [](unsigned char ch) {
-                   return static_cast<char>(std::tolower(ch));
-                 });
   return text;
 }
 
@@ -1118,7 +1122,7 @@ IrodoriTTSSession::make_request(const runtime::TaskRequest &request) const {
     throw std::runtime_error("Irodori-TTS invalid duration bounds");
   }
   out.generation.guidance_mode =
-      lower_ascii(trim_ascii(out.generation.guidance_mode));
+      engine::io::lowercase_ascii(trim_ascii(out.generation.guidance_mode));
   const std::string mode = out.generation.guidance_mode;
   if (assets_->config.impl->validate_rf_guidance &&
       mode != "independent" && mode != "joint" && mode != "alternating") {
