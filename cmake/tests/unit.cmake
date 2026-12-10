@@ -69,6 +69,11 @@ endif()
 # chinese_normalization
 add_engine_test(chinese_normalization_test tests/unittests/test_chinese_normalization.cpp)
 
+# Dictionary lookup and phrase matching, without model packages.
+add_engine_test(mandarin_pinyin_test tests/unittests/test_mandarin_pinyin.cpp --log)
+audiocpp_use_utf8_codepage(mandarin_pinyin_test)
+target_link_libraries(mandarin_pinyin_test PRIVATE Threads::Threads)
+
 # chinese_variant
 add_engine_test(chinese_variant_test tests/unittests/test_chinese_variant.cpp)
 
@@ -375,10 +380,12 @@ if (nemo_conformer_ctc IN_LIST AUDIOCPP_LINKED_MODELS)
     target_compile_definitions(nemo_conformer_ctc_test PRIVATE ENGINE_REPO_ROOT="${CMAKE_CURRENT_SOURCE_DIR}")
 endif()
 
-# Streaming frame scheduling, frontend state and the embedding artifact (Nemotron Diarization)
+# Streaming frame scheduling, frontend state, offline feature blocks and the embedding artifact (Nemotron Diarization)
 if (nemotron_3_diar IN_LIST AUDIOCPP_LINKED_MODELS)
     add_engine_test(nemotron_3_diar_streaming_test tests/nemotron_3_diar/streaming_schedule_test.cpp)
     add_engine_test(nemotron_3_diar_embedding_artifact_test tests/nemotron_3_diar/embedding_artifact_test.cpp)
+    add_engine_test(nemotron_3_diar_offline_feature_block_test
+        tests/nemotron_3_diar/offline_feature_block_test.cpp)
 endif()
 
 # Speaker tagging and word-event assembly (Nemotron ASR)
@@ -775,3 +782,11 @@ endif()
 
 # hift_vocoder: the vocoder's conv1d_direct path against its ggml_conv_1d graphs (generated weights)
 add_engine_test(hift_vocoder_direct_test tests/unittests/test_hift_vocoder_direct.cpp)
+
+# Stateless Korean Unicode decomposition and academic transliteration
+add_engine_test(korean_hangul_test tests/unittests/test_korean_hangul.cpp --log)
+target_include_directories(korean_hangul_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/external/utf8proc)
+target_compile_definitions(korean_hangul_test PRIVATE UTF8PROC_STATIC)
+if(MSVC)
+    target_compile_options(korean_hangul_test PRIVATE /utf-8)
+endif()
