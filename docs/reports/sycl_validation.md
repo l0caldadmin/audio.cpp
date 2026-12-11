@@ -26,6 +26,14 @@ Peak VRAM is the largest per-process VRAM in the DRM fdinfo, sampled every 20 ms
 | Cohere Transcribe | ASR | Q4_0 | 40 s audio | 40.000 | 2.121 | 0.0530 | 2163.8 |
 | YuE2 | GEN | Q8_0 + F16 VAE | Full song; median of 3 after warmup | 68.120 | 22.830 | 0.3351 | 8816.6 |
 
+## In Progress
+| Model | Task | GGUF format | Result on SYCL | CPU backend | Hardware|
+|---|---|---|---|---|
+| magenta-realtime-2 | music | <format> | <result> | N/A | 
+| magenta-realtime-3 | music | native|  | N/A | | |
+| magenta-realtime-3 | music | Q8_0 |  | N/A | B580, A380, HD620 |
+
+
 ## Not working yet
 
 These were tested with the same inputs. The first seven complete without an error and produce wrong output, so a successful exit code is not enough to treat a SYCL run as correct.

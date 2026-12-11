@@ -7,7 +7,9 @@ SYCL is disabled by default. It runs ggml's SYCL backend through the Intel oneAP
 - Intel oneAPI Base Toolkit with the DPC++ compiler (`icx`/`icpx`), oneMKL, and oneDNN.
 - An Intel GPU with a working Level Zero driver.
 
-## Build
+
+##Linux
+### Build
 
 ```bash
 source /opt/intel/oneapi/setvars.sh
@@ -20,9 +22,97 @@ cmake --build build/sycl --target audiocpp_cli -j 8
 
 oneDNN is used for SYCL matrix multiplication when ggml finds it (`GGML_SYCL_DNN`, on by default). `ENGINE_ENABLE_SYCL` also turns on `GGML_SYCL_F16`, which runs those matmuls in F16. Pass `-DGGML_SYCL_F16=OFF` to keep them in F32.
 
-## Run
+### Run
 
 Load the oneAPI environment in the shell that runs the binary, then pass `--backend sycl`. Use `--list-devices` and `--device <index>` to pick a GPU. To hide other SYCL devices, set `ONEAPI_DEVICE_SELECTOR=level_zero:gpu` (or `level_zero:<index>`).
+
+
+## Windows
+### I. Setup environment
+
+1. Install Visual Studio
+If you already have a recent version of Microsoft Visual Studio (2022+), you can skip this step. Otherwise, please refer to the official download page for [Microsoft Visual Studio](https://visualstudio.microsoft.com/).
+
+2. Install Intel® oneAPI Toolkit
+
+SYCL backend depends on:
+  - Intel® oneAPI DPC++/C++ compiler/running-time.
+  - Intel® oneAPI DPC++/C++ library (oneDPL).
+  - Intel® oneAPI Deep Neural Network Library (oneDNN).
+  - Intel® oneAPI Math Kernel Library (oneMKL).
+
+a. Install the toolkit
+
+It's recommended to install the [Intel® oneAPI Toolkit](https://www.intel.com/content/www/us/en/developer/tools/oneapi/oneapi-toolkit-download.html).
+Alternatively, users can install [Intel® Deep Learning Essentials](https://www.intel.com/content/www/us/en/developer/tools/oneapi/oneapi-toolkit-download.html?packages=dl-essentials&dl-essentials-os=windows&dl-win=online) + [oneDNN](https://www.intel.com/content/www/us/en/developer/tools/oneapi/onednn-download.html?operatingsystem=windows&distribution-windows=online) to provide the necessary libraries with lesser size.
+
+Please follow the instructions for downloading and installing the Toolkit for Windows, and preferably keep the default installation values unchanged, notably the installation path *(`C:\Program Files (x86)\Intel\oneAPI` by default)*.
+
+Following guidelines/code snippets assume the default installation values. Otherwise, please make sure the necessary changes are reflected where applicable.
+
+b. Enable oneAPI running environment:
+
+- Type "oneAPI" in the search bar, then open the `Intel oneAPI command prompt for Intel 64 for Visual Studio 2022` App.
+
+- On the command prompt, enable the runtime environment with the following:
+```
+"C:\Program Files (x86)\Intel\oneAPI\setvars.bat" intel64
+```
+
+- if you are using Powershell, enable the runtime environment with the following:
+```
+cmd.exe "/K" '"C:\Program Files (x86)\Intel\oneAPI\setvars.bat" && powershell'
+```
+
+c. Verify installation
+
+In the oneAPI command line, run the following to print the available SYCL devices:
+
+```
+sycl-ls.exe
+```
+
+There should be one or more *level-zero* GPU devices displayed as **[ext_oneapi_level_zero:gpu]**. Below is example of such output detecting an *Intel Iris Xe* GPU as a Level-zero SYCL device:
+
+Output (example):
+```
+[opencl:acc:0] Intel(R) FPGA Emulation Platform for OpenCL(TM), Intel(R) FPGA Emulation Device OpenCL 1.2  [2023.16.10.0.17_160000]
+[opencl:cpu:1] Intel(R) OpenCL, 11th Gen Intel(R) Core(TM) i7-1185G7 @ 3.00GHz OpenCL 3.0 (Build 0) [2023.16.10.0.17_160000]
+[opencl:gpu:2] Intel(R) OpenCL Graphics, Intel(R) Iris(R) Xe Graphics OpenCL 3.0 NEO  [31.0.101.5186]
+[ext_oneapi_level_zero:gpu:0] Intel(R) Level-Zero, Intel(R) Iris(R) Xe Graphics 1.3 [1.3.28044]
+```
+
+3. Install build tools
+
+a. Download & install cmake for Windows: https://cmake.org/download/ (CMake can also be installed from Visual Studio Installer)
+b. The new Visual Studio will install Ninja as default. (If not, please install it manually: https://ninja-build.org/)
+
+### Build audio.cpp
+
+##### Option 1: Script
+
+```sh
+# Uses FP16  (better performance in most cases)
+.\scripts\build_windows_sycl.bat
+```
+
+##### Option 2: CMake
+
+On the oneAPI command line window, step into the llama.cpp main directory and run the following:
+
+```
+@call "C:\Program Files (x86)\Intel\oneAPI\setvars.bat" intel64 --force
+
+#Inside the audio.cpp directory
+cmake -S . -B build/sycl -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=icx -DCMAKE_CXX_COMPILER=icx -DENGINE_ENABLE_SYCL=ON
+
+cmake --build build/sycl --target audiocpp_cli -j 8
+
+```
+
+Other targets exist
+
+--target audiocpp_server --target audiocpp_gguf
 
 ## Runtime controls
 
