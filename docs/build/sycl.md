@@ -8,7 +8,7 @@ SYCL is disabled by default. It runs ggml's SYCL backend through the Intel oneAP
 - An Intel GPU with a working Level Zero driver.
 
 
-##Linux
+## Linux
 ### Build
 
 ```bash
@@ -91,6 +91,8 @@ b. The new Visual Studio will install Ninja as default. (If not, please install 
 
 ##### Option 1: Script
 
+
+In **command prompt** from the audio.cpp directory:
 ```sh
 # Uses FP16  (better performance in most cases)
 .\scripts\build_windows_sycl.bat
@@ -98,7 +100,7 @@ b. The new Visual Studio will install Ninja as default. (If not, please install 
 
 ##### Option 2: CMake
 
-On the oneAPI command line window, step into the llama.cpp main directory and run the following:
+On the oneAPI command line window, step into the audio.cpp main directory and run the following:
 
 ```
 @call "C:\Program Files (x86)\Intel\oneAPI\setvars.bat" intel64 --force
@@ -138,6 +140,9 @@ Other models may use ggml operators that the SYCL backend does not implement yet
 ## Known issues
 
 - With the oneAPI compiler, `kaldi_fbank_sparse_test` and `mel_spectrogram_frontend_test` fail on CPU value checks. They fail the same way on an unmodified tree built with `icx`, independent of `ENGINE_ENABLE_SYCL`.
+
+### Windows
+
 
 ## Validated models
 
