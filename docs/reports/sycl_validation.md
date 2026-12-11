@@ -28,13 +28,22 @@ Peak VRAM is the largest per-process VRAM in the DRM fdinfo, sampled every 20 ms
 
 ## In Progress
 
+@l0caldadmin is Working on 
+- Magenta
+- VoxCPM2
+- Chatterbox
+Progress can be found on his [fork](https://github.com/l0caldadmin/audio.cpp/).
+  
 ### Hardware Info
 | ID | Sycl-Hardware | vram/ram | oneAPI Ver | OS | SYCL OPTIONS | Threads | Built | Ran | 
 |---|---|---|---|---|---|---|---|---|
-| 1 | B580 | 12GB | 2026.2.1 | Windows / Linux(wsl) |  | 8 | ✓ | ✓ |
-| 2 | A380 | 6GB | 2026.2.1 | Windows / Linux(wsl) |  | 8 | ✓ | ✓ |
-| 3 | i5-11500H | 32GB | 2026.2.1 | Windows / Linux(wsl) | | 8 | ✓ | ✓ |
+| 1 | B580 | 12GB | 2026.2.1 | [Windows](https://github.com/l0caldadmin/audio.cpp/blob/main/docs/build/sycl.md#windows) |  | 8 | ✓ | ✓ |
+| 2 | A380 | 6GB | 2026.2.1 | [Windows](https://github.com/l0caldadmin/audio.cpp/blob/main/docs/build/sycl.md#windows) |  | 8 | ✓ | ✓ |
+| 3 | i5-11500H | 32GB | 2026.2.1 | [Windows](https://github.com/l0caldadmin/audio.cpp/blob/main/docs/build/sycl.md#windows) | | 8 | ✓ | ✓ |
 | 4 | i3-7100u(HD620) | 8GB | 2026.2.1 | Linux |  GGML_SYCL_PRIORITIZE_DMMV=1 GGML_SYCL_DISABLE_GRAPH=1| 4 | ✓ | ✓ |
+| 5 | B580 | 12GB | 2026.2.1 |  Linux(wsl) |  | 8 | ✓ | ✓ |
+| 6 | A380 | 6GB | 2026.2.1 |  Linux(wsl) |  | 8 | ✓ | ✓ |
+| 7 | i5-11500H | 32GB | 2026.2.1 | Linux(wsl) | | 8 | ✓ | ✓ |
 
 
 
@@ -78,7 +87,7 @@ Peak VRAM is the largest per-process VRAM in the DRM fdinfo, sampled every 20 ms
 > * [Randomized Prompts -- from magenta example prompt set](https://github.com/magenta/magenta-realtime/blob/main/magenta_rt/data/example_prompt_set.csv)
 > * [Randomized A2A -- from magenta example a2a](https://github.com/magenta/magenta-realtime/tree/main/examples/hello_a2a/demo)
 > * [native -- magenta-rt3-base-orig.gguf](https://huggingface.co/localdadmin/Magenta-RealTime-3-GGUF/blob/main/magenta-rt3-base-orig.gguf)
-> * LIVE IS WIP
+> * LIVE is shelved
 
 ### VoxCPM2
 
