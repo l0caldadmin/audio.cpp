@@ -27,11 +27,90 @@ Peak VRAM is the largest per-process VRAM in the DRM fdinfo, sampled every 20 ms
 | YuE2 | GEN | Q8_0 + F16 VAE | Full song; median of 3 after warmup | 68.120 | 22.830 | 0.3351 | 8816.6 |
 
 ## In Progress
-| Model | Task | GGUF format | Result on SYCL | CPU backend | Hardware|
-|---|---|---|---|---|
-| magenta-realtime-2 | music | <format> | <result> | N/A | 
-| magenta-realtime-3 | music | native|  | N/A | | |
-| magenta-realtime-3 | music | Q8_0 |  | N/A | B580, A380, HD620 |
+
+### Hardware Info
+| ID | Sycl-Hardware | vram/ram | oneAPI Ver | OS | SYCL OPTIONS | Threads | Built | Ran | 
+|---|---|---|---|---|---|---|---|---|
+| 1 | B580 | 12GB | 2026.2.1 | Windows / Linux(wsl) |  | 8 | ✓ | ✓ |
+| 2 | A380 | 6GB | 2026.2.1 | Windows / Linux(wsl) |  | 8 | ✓ | ✓ |
+| 3 | i5-11500H | 32GB | 2026.2.1 | Windows / Linux(wsl) | | 8 | ✓ | ✓ |
+| 4 | i3-7100u(HD620) | 8GB | 2026.2.1 | Linux |  GGML_SYCL_PRIORITIZE_DMMV=1 GGML_SYCL_DISABLE_GRAPH=1| 4 | ✓ | ✓ |
+
+
+
+### Magenta
+
+#### TTM Generation
+| Model | Task | GGUF format | Hardware| Input | Audio seconds | Request seconds | RTF | Peak VRAM (MiB) |
+|---|---|---|---|---|---|---|---|---|
+| magenta-realtime-2 | music-gen | f16 | B580 | Randomized Prompt | | | | |
+| magenta-realtime-2 | music-gen | Q8_0 | B580 | Randomized Prompt | | | | |
+| magenta-realtime-2-small | music-gen | f16 | B580 | Randomized Prompt | | | | |
+| magenta-realtime-2-small | music-gen | Q8_0 | B580 | Randomized Prompt | | | | |
+| magenta-realtime-3 | music-gen | [native](https://huggingface.co/localdadmin/Magenta-RealTime-3-GGUF/blob/main/magenta-rt3-base-orig.gguf) | B580 | Randomized Prompt | | | | |
+| magenta-realtime-3 | music-gen | Q8_0 | B580 | Randomized Prompt | | | |
+| magenta-realtime-2 | music-gen | Q8_0 | A380 | Randomized Prompt | | | | |
+| magenta-realtime-2-small | music-gen | f16 | A380 | Randomized Prompt | | | | |
+| magenta-realtime-2-small | music-gen | Q8_0 | A380 | Randomized Prompt | | | | |
+| magenta-realtime-3 | music-gen | Q8_0 | A380 | Randomized Prompt | | | |
+| magenta-realtime-2 | music-gen | Q8_0 | HD620  | Randomized Prompt | | | | |
+| magenta-realtime-2-small | music-gen | Q8_0 | HD620  | Randomized Prompt | | | | |
+| magenta-realtime-3 | music-gen | Q8_0 | HD620 | Randomized Prompt | | | |  
+
+#### a2a file_2_file
+
+| Model | Task | GGUF format | Hardware| Input | Audio seconds | Request seconds | RTF | Peak VRAM (MiB) |
+|---|---|---|---|---|---|---|---|---|
+| magenta-realtime-3 | a2a_file_2_file |  [native](https://huggingface.co/localdadmin/Magenta-RealTime-3-GGUF/blob/main/magenta-rt3-base-orig.gguf) | B580  | random a2a | | | | |
+| magenta-realtime-3 | a2a_file_2_file | Q8_0 |  B580 | random a2a | | | | 
+| magenta-realtime-3 | a2a_file_2_file | Q8_0 |  A380 | random a2a | | | | 
+| magenta-realtime-3 | a2a_file_2_file | Q8_0 |  HD620 | random a2a | | | | 
+
+#### a2a live
+
+| Model | Task | GGUF format | Hardware| Input | Audio seconds | Request seconds | RTF | Peak VRAM (MiB) |
+|---|---|---|---|---|---|---|---|---|
+| magenta-realtime-3 | a2a_live |  [native](https://huggingface.co/localdadmin/Magenta-RealTime-3-GGUF/blob/main/magenta-rt3-base-orig.gguf) | B580  | random a2a | | | | |
+| magenta-realtime-3 | a2a_live | Q8_0 |  B580 | random a2a | | | | 
+| magenta-realtime-3 | a2a_live | Q8_0 |  A380 | random a2a | | | | 
+
+> [!NOTE]
+> * [Randomized Prompts -- from magenta example prompt set](https://github.com/magenta/magenta-realtime/blob/main/magenta_rt/data/example_prompt_set.csv)
+> * [Randomized A2A -- from magenta example a2a](https://github.com/magenta/magenta-realtime/tree/main/examples/hello_a2a/demo)
+> * [native -- magenta-rt3-base-orig.gguf](https://huggingface.co/localdadmin/Magenta-RealTime-3-GGUF/blob/main/magenta-rt3-base-orig.gguf)
+> * LIVE IS WIP
+
+### VoxCPM2
+
+| Model | Task | GGUF format | Hardware| Input | Audio seconds | Request seconds | RTF | Peak VRAM (MiB) |
+|---|---|---|---|---|---|---|---|---|
+| VoxCPM2 | TTS | Q8_0 | B580 | 237 chars |  |  |  |  |
+| VoxCPM2 | TTS | BF16 | B580 | 237 chars |  |  |  |  |
+| VoxCPM2 | TTS | orig | B580 | 237 chars |  |  |  |  |
+| VoxCPM2 | TTS | Q8_0 | A380 | 237 chars |  |  |  |  |
+| VoxCPM2 | TTS | Q8_0 | HD620 | 237 chars |  |  |  |  |
+
+
+### Chatterbox
+
+| Model | Task | GGUF format | Hardware| Input | Audio seconds | Request seconds | RTF | Peak VRAM (MiB) |
+|---|---|---|---|---|---|---|---|---|
+| Chatterbox | TTS | Q8_0 | B580 | 237 chars |  |  |  |  |
+| Chatterbox | TTS | F16 | B580 | 237 chars |  |  |  |  |
+| Chatterbox | TTS | Q8_0 | A380 | 237 chars |  |  |  |  |
+| Chatterbox | TTS | F16 | A380 | 237 chars |  |  |  |  |
+| Chatterbox | TTS | Q8_0 | HD620 | 237 chars |  |  |  |  |
+
+### phonon2
+
+| Model | Task | GGUF format | Hardware| Input | Audio seconds | Request seconds | RTF | Peak VRAM (MiB) |
+|---|---|---|---|---|---|---|---|---|
+| Phonon-2 | ASR | Q8_0 | B580 | 40s audio |  |  |  |  |
+| Phonon-2 | ASR | F16 | B580 | 40s audio |  |  |  |  |
+| Phonon-2 | ASR | Q8_0 | A380 | 40s audio |  |  |  |  |
+| Phonon-2 | ASR | F16 | A380 | 40s audio |  |  |  |  |
+| Phonon-2 | ASR | Q8_0 | HD620 | 40s audio |  |  |  |  |
+| Phonon-2 | ASR | F16 | HD620 | 40s audio |  |  |  |  |
 
 
 ## Not working yet
