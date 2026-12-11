@@ -29,10 +29,9 @@ Peak VRAM is the largest per-process VRAM in the DRM fdinfo, sampled every 20 ms
 ## In Progress
 
 @l0caldadmin is Working on 
-- Magenta
+- MagentaRT 2/3
 - VoxCPM2
 - Chatterbox
-Progress can be found on his [fork](https://github.com/l0caldadmin/audio.cpp/).
   
 ### Hardware Info
 | ID | Sycl-Hardware | vram/ram | oneAPI Ver | OS | SYCL OPTIONS | Threads | Built | Ran | 
