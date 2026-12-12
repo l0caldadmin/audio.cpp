@@ -28,14 +28,42 @@ Peak VRAM is the largest per-process VRAM in the DRM fdinfo, sampled every 20 ms
 
 ## In Progress
 
+@l0caldadmin is Working on 
+- MagentaRT 2/3
+- VoxCPM2
+- Chatterbox
+  
 ### Hardware Info
-| ID | Sycl-Hardware | vram/ram | oneAPI Ver | OS | SYCL OPTIONS | Threads | Built | Ran | 
-|---|---|---|---|---|---|---|---|---|
-| 1 | B580 | 12GB | 2026.2.1 | Windows / Linux(wsl) |  | 8 | ✓ | ✓ |
-| 2 | A380 | 6GB | 2026.2.1 | Windows / Linux(wsl) |  | 8 | ✓ | ✓ |
-| 3 | i5-11500H | 32GB | 2026.2.1 | Windows / Linux(wsl) | | 8 | ✓ | ✓ |
-| 4 | i3-7100u(HD620) | 8GB | 2026.2.1 | Linux |  GGML_SYCL_PRIORITIZE_DMMV=1 GGML_SYCL_DISABLE_GRAPH=1| 4 | ✓ | ✓ |
+| ID | Sycl-Hardware | vram/ram | oneAPI Ver | OS | SYCL OPTIONS | Threads | Built | Ran | Benchmark (sycl) | 
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | B580 | 12GB | 2026.2.1 | [Windows](https://github.com/l0caldadmin/audio.cpp/blob/main/docs/build/sycl.md#windows) |  | 8 | ✓ | X | |
+| 2 | A380 | 6GB | 2026.2.1 | [Windows](https://github.com/l0caldadmin/audio.cpp/blob/main/docs/build/sycl.md#windows) |  | 8 | ✓ | ✓ | 8.05 |
+| 3 | i5-11500H | 32GB | 2026.2.1 | [Windows](https://github.com/l0caldadmin/audio.cpp/blob/main/docs/build/sycl.md#windows) | | 8 | ✓ | ✓ | 101.86 |
+| 4 | i3-7100u(HD620) | 8GB | 2026.2.1 | Linux |  GGML_SYCL_PRIORITIZE_DMMV=1 GGML_SYCL_DISABLE_GRAPH=1| 4 | ✓ | ✓ | 117.39  |
+| 5 | B580 | 12GB | 2026.2.1 |  Linux(wsl) |  | 8 | ✓ | ✓ | 3.39 |
+| 6 | A380 | 6GB | 2026.2.1 |  Linux(wsl) |  | 8 | ✓ | ✓ | 11.76 |
+| 7 | i5-11500H | 16GB | 2026.2.1 | Linux(wsl) | | 8 | ✓ | ✓ | 97.5 | 
 
+Benchmark:
+  Model: [omnivoice-q8_0](https://huggingface.co/audio-cpp/audio.cpp-gguf/blob/main/OmniVoice-GGUF/omnivoice-q8_0.gguf)
+  Text:  "Hello from audio.cpp sycl.  The model is Omnivoice"
+  Voice: b
+  Threads: 8
+  Log: enabled
+
+Command:
+```sh
+build/sycl/bin/audiocpp_cli --task tts --family omnivoice --model /srv/models/omnivoice-q8_0.gguf --backend sycl --threads 8 --text "Hello from audio.cpp sycl. The model is Omnivoice" --voice-ref assets/resources/b.wav  --reference-text "Some call me nature. Others call me Mother Nature. I've been here for over 4.5 billion years. 22,500 times longer than you." --out out.wav --log
+```
+
+Comparison:
+ Hardware: FirePro W8100 (8GB GDDR5@512 bit)
+ Backend: vulkan
+ Model: [omnivoice-q8_0](https://huggingface.co/audio-cpp/audio.cpp-gguf/blob/main/OmniVoice-GGUF/omnivoice-q8_0.gguf)
+ Text:  "Hello from audio.cpp sycl.  The model is Omnivoice"
+ Voice: b
+ Threads: 4
+ Log: enabled
 
 
 ### Magenta
@@ -78,7 +106,7 @@ Peak VRAM is the largest per-process VRAM in the DRM fdinfo, sampled every 20 ms
 > * [Randomized Prompts -- from magenta example prompt set](https://github.com/magenta/magenta-realtime/blob/main/magenta_rt/data/example_prompt_set.csv)
 > * [Randomized A2A -- from magenta example a2a](https://github.com/magenta/magenta-realtime/tree/main/examples/hello_a2a/demo)
 > * [native -- magenta-rt3-base-orig.gguf](https://huggingface.co/localdadmin/Magenta-RealTime-3-GGUF/blob/main/magenta-rt3-base-orig.gguf)
-> * LIVE IS WIP
+> * LIVE is shelved
 
 ### VoxCPM2
 
@@ -129,7 +157,7 @@ These were tested with the same inputs. The first seven complete without an erro
 | Qwen3 forced aligner | ALIGN | Q8_0 | Exits with `produced negative timestamp id` | Not run |
 | KittenTTS 2 | TTS | Q8_0 | Aborts in `ggml_sycl_flash_attn_ext`: no kernel for its attention shape | Not run |
 
-Disabling graph replay, oneDNN attention, oneDNN entirely or the reorder optimization (`GGML_SYCL_DISABLE_GRAPH=1`, `GGML_SYCL_FA_ONEDNN=0`, `GGML_SYCL_DISABLE_DNN=1`, `GGML_SYCL_DISABLE_OPT=1`) did not correct any of the first seven models.
+Disabling graph replay, oneDNN attention, oneDNN entirely or the reorder optimization (`GGML_SYCL_DISABLE_GRAPH=1`, `GGML_SYCL_FA_ONEDNN=0`, `GGML_SYCL_DISABLE_DNN=1`, `GGML_SYCL_DISABLE_OPT=1`) did not correct any of the first seven models. 
 
 ## Workload and configuration
 
