@@ -9,7 +9,7 @@ SET "AOT_OPTION="
 SET "XMX_OPTION="
 SET "BUILD_DIR=build\sycl"
 SET "ONEAPI_SETVARS=C:\Program Files (x86)\Intel\oneAPI\setvars.bat"
-SET "VS_DIR="
+SET "VS_DIR=C:\Program Files\Microsoft Visual Studio\18\Community"
 
 :PARSE_ARGS
 IF "%~1"=="" GOTO ARGS_DONE
@@ -111,12 +111,14 @@ IF NOT "%VS_DIR%"=="" (
         if !errorlevel! neq 0 goto ERROR
     ) ELSE (
         echo Error: vcvars64.bat not found under "!VSINSTALLDIR!VC\Auxiliary\Build\"
+        echo set with --vs-dir "vs_root_folder_path"
         exit /B 1
     )
 )
 
 IF NOT EXIST "%ONEAPI_SETVARS%" (
     echo Error: Intel oneAPI setvars.bat not found at "%ONEAPI_SETVARS%"
+    echo set with --one-api-vars "path_to_vars.bat"
     exit /B 1
 )
 
