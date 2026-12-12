@@ -604,6 +604,7 @@ add_library(engine_core OBJECT
     src/framework/text/japanese_kanji_reader.cpp
     src/framework/text/mandarin_pinyin_reader.cpp
     src/framework/text/chunking.cpp
+    src/framework/text/codepoints.cpp
     src/framework/text/markup_tags.cpp
     src/framework/text/subtitle.cpp
     src/framework/text/moss_tts_normalization.cpp
@@ -767,6 +768,7 @@ add_library(engine_core OBJECT
     src/framework/codecs/neural_audio.cpp
     src/framework/codecs/oobleck_audio_vae_runtime.cpp
     src/framework/codecs/wav_vae_runtime.cpp
+    src/framework/codecs/semantic_dac_vae_runtime.cpp
     src/framework/codecs/redae_codec_runtime.cpp
     src/framework/codecs/qwen3_audio_tokenizer_encoder.cpp
     src/framework/codecs/qwen3_audio_tokenizer_decoder.cpp
