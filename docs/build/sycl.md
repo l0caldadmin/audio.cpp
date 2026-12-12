@@ -97,6 +97,10 @@ In **command prompt** from the audio.cpp directory:
 # Uses FP16  (better performance in most cases)
 .\scripts\build_windows_sycl.bat
 ```
+(Optional)
+explicitly set VS/oneAPI locations using
+--vs-dir "path" (default: "C:\Program Files\Microsoft Visual Studio\18\Community")
+--oneapi-vars "path"  (default: "C:\Program Files (x86)\Intel\oneAPI\setvars.bat")
 
 ##### Option 2: CMake
 
