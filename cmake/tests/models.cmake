@@ -1,6 +1,16 @@
 # Checkpoint-dependent model tests and manual model parity probes.
 # Included only when ENGINE_BUILD_MODEL_TESTS is enabled.
 
+# Haru checkpoint-level parity and conversation probes use the normal model objects.
+if (haru IN_LIST AUDIOCPP_LINKED_MODELS)
+    add_engine_test_target(haru_meanflow_parity tests/haru/meanflow_parity.cpp)
+    add_engine_test_target(haru_backbone_parity tests/haru/backbone_parity.cpp)
+    add_engine_test_target(haru_codec_parity tests/haru/codec_parity.cpp)
+    add_engine_test_target(haru_conversation_probe tests/haru/conversation_probe.cpp)
+    add_engine_test_target(haru_iq_ffn_parity tests/haru/iq_ffn_parity.cpp)
+    target_include_directories(haru_iq_ffn_parity PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src/community_models/haru)
+endif()
+
 # Checkpoint-dependent framework runtimes; invokes no model session.
 add_engine_test_target(framework_encoder_lifecycle_test tests/codecs/encoder_lifecycle.cpp)
 target_sources(framework_encoder_lifecycle_test PRIVATE app/cli/args.cpp)
@@ -1616,6 +1626,15 @@ if (yingmusic_singer_plus IN_LIST AUDIOCPP_LINKED_MODELS)
         tests/yingmusic_singer_plus/components.cpp app/cli/args.cpp)
     target_link_libraries(yingmusic_singer_plus_components PRIVATE engine_runtime ggml)
     target_include_directories(yingmusic_singer_plus_components PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+endif()
+
+if(ace_music IN_LIST AUDIOCPP_LINKED_MODELS)
+    add_engine_test_target(ace_music_reference tests/ace_music/reference.cpp)
+    target_sources(ace_music_reference PRIVATE app/cli/args.cpp)
+    target_include_directories(ace_music_reference PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    add_engine_test_target(ace_music_lifecycle tests/ace_music/lifecycle.cpp)
+    target_sources(ace_music_lifecycle PRIVATE app/cli/args.cpp)
+    target_include_directories(ace_music_lifecycle PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 endif()
 
 if(longcat_audiodit2 IN_LIST AUDIOCPP_LINKED_MODELS)
