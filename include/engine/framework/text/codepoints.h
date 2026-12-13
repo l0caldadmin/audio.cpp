@@ -9,6 +9,22 @@
 
 namespace engine::text {
 
+// CJK Unified Ideographs block only, excluding extensions and compatibility forms.
+constexpr bool is_cjk_unified_ideograph(uint32_t cp) noexcept {
+    return cp >= 0x4E00 && cp <= 0x9FFF;
+}
+
+constexpr bool is_ascii_alnum(uint32_t cp) noexcept {
+    return (cp >= '0' && cp <= '9') || (cp >= 'A' && cp <= 'Z') || (cp >= 'a' && cp <= 'z');
+}
+
+// Python str.isspace() also recognizes the four ASCII separators U+001C through U+001F.
+constexpr bool is_python_space(uint32_t cp) noexcept {
+    return (cp >= 0x09 && cp <= 0x0D) || (cp >= 0x1C && cp <= 0x20) ||
+        cp == 0x85 || cp == 0xA0 || cp == 0x1680 || (cp >= 0x2000 && cp <= 0x200A) ||
+        cp == 0x2028 || cp == 0x2029 || cp == 0x202F || cp == 0x205F || cp == 0x3000;
+}
+
 struct CodepointRange {
     uint32_t first;
     uint32_t last;
@@ -51,6 +67,24 @@ std::vector<std::string> split_codepoints(
     std::string_view input, const std::vector<CodepointRange> & ranges = {});
 // Count validated Unicode scalars without allocating character strings.
 size_t count_codepoints(std::string_view input);
+// Count independent range unions while validating UTF-8 in one pass, without
+// allocating a decoded sequence. Uses the same grouping rules as decoded input.
+std::vector<size_t> count_codepoints(std::string_view input,
+    const std::vector<std::vector<CodepointRange>> & groups);
+// Count an already decoded sequence against independent range unions in one pass.
+// Overlapping ranges within a group count a scalar once; an empty group counts none.
+// Reject invalid Unicode scalars without re-encoding or normalizing the input.
+std::vector<size_t> count_codepoints(std::u32string_view input,
+    const std::vector<std::vector<CodepointRange>> & groups);
+// Count non-overlapping occurrences of configured decoded character sequences.
+// At each position consume the longest match, independent of pattern order.
+// Empty pattern lists count zero; empty patterns and invalid scalars are errors.
+size_t count_codepoint_sequences(std::u32string_view input,
+    const std::vector<std::u32string_view> & sequences);
+// Select scalars in the union of ranges, preserving order without normalization.
+// Empty ranges select nothing. Validate the entire input, including excluded text.
+std::u32string filter_codepoints(std::string_view input,
+    const std::vector<CodepointRange> & ranges);
 // Bulk conversion for grammars that operate on numeric Unicode sequences.
 // Preserve scalar order, NUL and combining marks; do not normalize text.
 // Both directions reject invalid Unicode scalars.
