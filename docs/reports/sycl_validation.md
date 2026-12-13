@@ -56,14 +56,6 @@ Command:
 build/sycl/bin/audiocpp_cli --task tts --family omnivoice --model /srv/models/omnivoice-q8_0.gguf --backend sycl --threads 8 --text "Hello from audio.cpp sycl. The model is Omnivoice" --voice-ref assets/resources/b.wav  --reference-text "Some call me nature. Others call me Mother Nature. I've been here for over 4.5 billion years. 22,500 times longer than you." --out out.wav --log
 ```
 
-Comparison:
- Hardware: FirePro W8100 (8GB GDDR5@512 bit)
- Backend: vulkan
- Model: [omnivoice-q8_0](https://huggingface.co/audio-cpp/audio.cpp-gguf/blob/main/OmniVoice-GGUF/omnivoice-q8_0.gguf)
- Text:  "Hello from audio.cpp sycl.  The model is Omnivoice"
- Voice: b
- Threads: 4
- Log: enabled
 
 
 ### Magenta
