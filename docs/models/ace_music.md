@@ -16,6 +16,28 @@ build/debug/bin/audiocpp_cli --task gen --family ace_music \
 For vocals, supply lyrics with `--request-option 'lyrics=...'`. Section labels
 such as `[Verse]` and `[Chorus]` may be included.
 
+## Offline batching
+
+**Native offline batching is experimental.**
+
+Send multiple songs to an offline ACE Music session with `POST /v1/tasks/batch`.
+Use the configured server model ID in `model`.
+
+```json
+{
+  "model": "ace",
+  "requests": [
+    {"text": "Acoustic folk duet", "options": {"lyrics": "We follow the river home", "duration_sec": 30, "seed": 7}},
+    {"text": "Instrumental jazz trio", "options": {"duration_sec": 30, "seed": 42}}
+  ]
+}
+```
+
+Songs with the same `loop_depth` share a music-token generation graph in groups
+of up to four. Planning, text encoding and rendering run per song. Group songs
+of similar length for best throughput. Each result carries its original request
+index. A fixed seed can produce different music at different batch sizes.
+
 ## Model
 
 | Field | Value |
@@ -49,6 +71,8 @@ lines from Q4_0 and all eight from Q8_0.
 | `num_inference_steps` | positive integer | `15` | Diffusion solver intervals. |
 | `sampler_mode` | `ab3`, `euler` | `ab3` | Diffusion integration method. |
 | `loop_depth` | `1`, `2`, `3` | `2` | Visits to the shared language-model core. |
+| `stream_chunk_policy` | `fixed`, `grow` | `fixed` | Streaming only. Use `grow` to receive the first audio sooner. |
+| `stream_frames_per_event` | integer, 32–768 | `768` | Streaming render window in music frames, including overlap. One frame is 40 ms. |
 | `generate_score` | bool | `false` | Generate an ABC score before music tokens. |
 
 ## Session Options (use with `--session-option`)
@@ -120,10 +144,24 @@ the same shape reuse them. Inverse STFT still runs on CPU.
 
 ## Streaming
 
+**The `grow` streaming policy is experimental.** The default is `fixed`.
+
 Streaming renders overlapping latent windows while music tokens are generated.
 Audio is emitted once enough context is available; it does not start on the
 first music token. The CLI saves the completed result to `--out`. Server
 streaming consumers receive audio packets during generation.
+
+By default, the first render waits for 768 music tokens or the end of the song.
+Set `--request-option stream_frames_per_event=128` to use a smaller window.
+The overlap is half the window rounded down, capped at 256 frames. A render
+can emit multiple audio packets.
+
+With `--mode streaming --request-option stream_chunk_policy=grow`, rendering
+starts at 32 tokens and holds back 16 for crossfading. The first packet contains
+640 ms of audio for a song longer than 32 tokens. The window doubles up to
+`stream_frames_per_event`. With the default size, subsequent renders start at
+64, 128, 256, 512 and 768 total tokens, then every 512 tokens. The extra
+renders increase generation time and can change the sound for the same seed.
 
 The optional upstream speculative drafter is not used.
 
