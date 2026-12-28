@@ -27,7 +27,7 @@ public:
     // Borrow the pinned host-bank provider while groups are registered.
     ExpertStorage(const std::filesystem::path & gguf_path, bool pin_experts,
         size_t read_threads, ggml_backend_t host_buffer_backend,
-        std::function<std::unique_ptr<EvictionPolicy>(size_t)> eviction, int64_t host_slots = 0);
+        std::function<std::unique_ptr<EvictionPolicy>(size_t)> eviction, int64_t host_slots = 0, bool pread_experts = false);
     ~ExpertStorage();
     ExpertStorage(const ExpertStorage &) = delete;
     ExpertStorage & operator=(const ExpertStorage &) = delete;
@@ -49,6 +49,11 @@ public:
     uint64_t cache_epoch() const;
     // Stage one bounded group and return cache-slot IDs in the caller's order.
     const std::vector<int32_t> & stage(size_t group, const std::vector<int32_t> & expert_ids);
+    // Pinned experts only: post uploads of expert_ids[i] into slot base + i on `copy` without waiting. Synchronize
+    // `copy`, then call finish_range before the next staging call on this group; until then those slots read as empty.
+    void stage_range(size_t group, const std::vector<int32_t> & expert_ids, size_t base, ggml_backend_t copy);
+    void finish_range(size_t group);
+    bool pinned() const noexcept;
     size_t expert_bytes(size_t group) const;
     void accessed(size_t group, int32_t expert, size_t assignments);
     void event(size_t group, const PolicyNotification &);
@@ -123,6 +128,7 @@ struct ProgramShape {
     ggml_type scatter_index_type = GGML_TYPE_I64;
     // Zero uses hidden_size. Separate width supports padded expert inputs.
     int64_t input_size = 0;
+    bool overlap_prefill = true;  // EngineConfig::overlap_prefill
 };
 
 // Session-owned staged expert execution. Routing and surrounding backbone graphs

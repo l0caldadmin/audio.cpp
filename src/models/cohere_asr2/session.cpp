@@ -1,9 +1,11 @@
 #include "engine/models/cohere_asr2/model.h"
+#include "engine/framework/text/language.h"
 #include "engine/framework/audio/chunking.h"
 #include "engine/framework/assets/bundled_assets.h"
 #include "engine/framework/audio/conversion.h"
 #include "engine/framework/debug/profiler.h"
 #include "engine/framework/io/text.h"
+#include "engine/framework/runtime/errors.h"
 #include "engine/framework/runtime/options.h"
 #include "engine/framework/runtime/registry.h"
 #include "engine/framework/runtime/session_base.h"
@@ -52,6 +54,7 @@ public:
         std::vector<runtime::TimeSpan> chunks;
         int64_t num_beams, max_tokens, source_frames, mel_samples = 0;
         float length_penalty;
+        std::shared_ptr<const decoders::HotwordBias> hotwords;
         runtime::TaskResult result;
         std::vector<AlignmentLogits> alignment_chunks;
         std::vector<int64_t> mel_chunk_starts;
@@ -71,7 +74,7 @@ public:
                 forced ? request.text_input->language : "");
             const auto & supported_languages = session.contract_->capabilities.languages;
             if (!language.empty() && language != "auto" &&
-                std::find(supported_languages.begin(), supported_languages.end(), language) == supported_languages.end())
+                text::language_index(supported_languages, language) < 0)
                 throw std::runtime_error("Unsupported Cohere Transcribe 2.0 language: " + language);
             const auto mode = runtime::find_option(request.options, {"transcript_mode"}).value_or("verbatim");
             prompt = session.assets_->prompt(language, mode);
@@ -102,6 +105,7 @@ public:
             num_beams = runtime::parse_i64_option(request.options, {"num_beams"}).value_or(1);
             length_penalty = runtime::parse_finite_float_option(request.options, {"length_penalty"}).value_or(1.0f);
             max_tokens = runtime::parse_i64_option(request.options, {"max_tokens"}).value_or(512);
+            hotwords = session.assets_->hotwords->prepare(request, !forced);
             result.text_output = runtime::Transcript{"", language == "auto" ? "" : language};
             for (const auto & chunk : chunks) {
                 mel_chunk_starts.push_back(mel_samples);
@@ -139,7 +143,7 @@ public:
         Pipeline::BatchItem item(size_t index) const {
             const auto & chunk = chunks[index];
             return {std::vector<float>(mono.begin() + chunk.start_sample, mono.begin() + chunk.end_sample),
-                prompt, max_tokens, length_penalty, timestamps};
+                prompt, max_tokens, length_penalty, timestamps, hotwords};
         }
         void accept(size_t chunk_index, const std::vector<int32_t> & ids, AlignmentLogits logits) {
             const auto & chunk = chunks[chunk_index];
@@ -153,8 +157,7 @@ public:
                     if (piece.rfind("<|", 0) != 0) { text_ids.push_back(id); continue; }
                     if ((language.empty() || language == "auto") && piece.size() >= 4) {
                         const auto code = piece.substr(2, piece.size() - 4);
-                        const auto & supported = session.contract_->capabilities.languages;
-                        if (std::find(supported.begin(), supported.end(), code) != supported.end()) {
+                        if (text::language_index(session.contract_->capabilities.languages, code) >= 0) {
                             chunk_language = code;
                             if (result.text_output->language.empty()) result.text_output->language = code;
                         }
@@ -195,7 +198,7 @@ public:
             std::vector<int32_t> ids;
             if (state.forced) alignment = pipeline_->alignment_logits(item.samples);
             else ids = pipeline_->transcribe(item.samples, item.prompt, item.max_tokens,
-                item.timestamps ? &alignment : nullptr, state.num_beams, item.length_penalty);
+                item.timestamps ? &alignment : nullptr, state.num_beams, item.length_penalty, item.hotwords.get());
             state.accept(chunk, ids, std::move(alignment));
         }
         auto result = state.finish();
@@ -264,6 +267,8 @@ private:
         require_prepared("Cohere Transcribe 2.0 start_stream");
         runtime::validate_spec_backed_request_options(request.options, *contract_, "Cohere Transcribe 2.0");
         stream_request_.options = request.options;
+        stream_request_.option_arrays = request.option_arrays;
+        stream_request_.text_input = request.text_input;
         const auto chunk_mode = audio::parse_audio_chunk_mode(request.options);
         if (chunk_mode == audio::AudioChunkMode::None)
             throw std::runtime_error("Cohere live ASR requires audio chunking; use auto, quiet_energy, vad or fixed");

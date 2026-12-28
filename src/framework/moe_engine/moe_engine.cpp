@@ -62,6 +62,8 @@ public:
         if (config.host_cache_slots < 0 || (config.host_cache_slots &&
             (config.residency != Residency::Staged || config.pin_host_weights || config.host_cache_slots < config.cache_slots)))
             throw std::invalid_argument("MoE host cache requires staged, unpinned experts and at least as many slots as the backend cache");
+        if (config.pread_experts && config.residency != Residency::Staged)
+            throw std::invalid_argument("MoE pread requires staged experts");
         if (policy.active_placement && config.residency != Residency::Staged)
             throw std::invalid_argument("active MoE placement requires staged expert storage");
         if (config.policies.eviction.name != "default" && config.residency != Residency::Staged)
@@ -77,7 +79,8 @@ public:
         }
         if (config.residency == Residency::Staged)
             storage = std::make_unique<detail::ExpertStorage>(source.source_path(), config.pin_host_weights,
-                static_cast<size_t>(config.read_threads), execution.backend(), policy.eviction, config.host_cache_slots);
+                static_cast<size_t>(config.read_threads), execution.backend(), policy.eviction,
+                config.host_cache_slots, config.pread_experts);
     }
     core::ExecutionContext * cpu_context() {
         return cpu ? cpu.get() : (core::is_host_backend(execution.backend()) ? &execution : nullptr);
@@ -270,6 +273,7 @@ CallId MoeEngine::add_call(LayerId id, CallShape shape, std::shared_ptr<core::Gr
         config.experts = layer.math.routing.experts;
         config.cache_slots = s.storage ? s.config.cache_slots : layer.math.routing.experts;
         config.scatter_index_type = shape.scatter_index_type;
+        config.overlap_prefill = s.config.overlap_prefill && s.execution.backend_type() == core::BackendType::Cuda;
         int64_t maximum = std::max(shape.minimum_rows, std::min(shape.tokens, shape.maximum_rows));
         int64_t bucket = 1; while (bucket < maximum) bucket *= 2;
         for (int64_t count = shape.minimum_rows; count <= bucket; count *= 2) config.rows_per_expert.push_back(count);

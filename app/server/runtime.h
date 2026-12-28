@@ -50,6 +50,7 @@ public:
     // the handler, and rejecting here would turn a client's mistake into a dropped
     // connection instead of the 400 handle_transcription_live already produces.
     LiveIngestLimits live_ingest_limits(const HttpRequest & request) const override;
+    int stream_send_timeout_ms() const override { return config_.stream_send_timeout_ms; }
 
 private:
     friend struct RequestDispatcher;
@@ -61,6 +62,8 @@ private:
         std::unique_ptr<engine::runtime::IVoiceTaskSession> session;
         engine::runtime::IOfflineVoiceTaskSession * offline = nullptr;
         engine::runtime::IStreamingVoiceTaskSession * streaming = nullptr;
+        // Whether the model is in memory. The session can be null while this is
+        // true: discard_session() keeps the model for the next request.
         std::atomic<bool> loaded{false};
         // Steady-clock ms of the most recent load or run of this model. Orders
         // eviction when max_loaded_models forces an unload: the least recently
@@ -82,10 +85,8 @@ private:
         bool accepts_language = true;
         bool accepts_speed = true;
         bool accepts_speaking_rate = true;
-        // The spec's request options as a JSON array, served by
-        // `GET /v1/models?include_params=true`. Resolved at registration for the
-        // same cost reason as the flags above; "[]" when the spec declares none.
-        std::string request_params_json = "[]";
+        // Cache discovery metadata at registration so GET /v1/models never reopens the spec.
+        ModelDiscoveryJson discovery;
         // Serializes runs on this model and bounds how long a caller waits for its
         // turn; see BusyGuard.
         BusyGuard busy;
@@ -93,6 +94,8 @@ private:
         // Release the loaded model and session from memory (frees VRAM on GPU backends).
         // The next request will trigger a reload via ensure_model_loaded_locked().
         void unload();
+        // Drops only the session and keeps the model in memory.
+        void discard_session();
     };
 
     // Acquire the model's run guard. `request_timeout_ms` is the caller-supplied
@@ -221,7 +224,8 @@ private:
     // that long without a model load/run, unloads every resident (non-busy) model.
     void idle_unload_loop();
     void unload_idle_models();
-    std::string models_json(bool include_session_options = false, bool include_params = false) const;
+    std::string models_json(bool include_session_options = false, bool include_params = false,
+                            bool include_session_params = false, bool include_spec = false) const;
     std::string get_allowed_origin(const HttpRequest & request) const;
     bool cors_enabled() const noexcept;
 

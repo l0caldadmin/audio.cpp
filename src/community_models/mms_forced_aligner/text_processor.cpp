@@ -1,3 +1,4 @@
+#include "engine/framework/text/word_segmentation.h"
 #include "engine/community_models/mms_forced_aligner/text_processor.h"
 
 #include "engine/framework/text/codepoints.h"
@@ -14,6 +15,9 @@
 namespace engine::community_models::mms_forced_aligner {
 
 namespace prep = engine::text::normalization;
+const text::LanguageMap kLanguages = text::LanguageMap::exact(
+    {{"nl", "", {"nld"}}, {"en", "", {"eng"}}}, text::LanguageFormat::ISO3);
+
 namespace {
 
 constexpr int32_t kStarId = MmsVocabulary::kStarId;
@@ -53,12 +57,7 @@ int32_t target_id(const MmsVocabulary & vocab, char letter) {
 }  // namespace
 
 std::string mms_canonical_language(const std::string & language) {
-    if (language == "nl" || language == "nld") {
-        return "nld";
-    }
-    if (language == "en" || language == "eng") {
-        return "eng";
-    }
+    if (auto code = kLanguages.find(language)) return std::string(*code);
     throw std::runtime_error(
         "MMS forced aligner supports nl/nld and en/eng transcripts, got '" + language +
         "'; other languages require pre-romanized text");
@@ -78,19 +77,11 @@ MmsPreparedText prepare_mms_text(
         }
         // Pre-romanized targets are language-agnostic; keep the caller's code
         // for metadata, canonicalizing only the natively supported pair.
-        try {
-            prepared.canonical_language = mms_canonical_language(language);
-        } catch (const std::runtime_error &) {
-            prepared.canonical_language = language;
-        }
+        prepared.canonical_language = kLanguages.find(language).value_or(language);
     }
 
     // Split before decomposition so timestamps retain the original word spelling.
-    const auto words = prep::prepare_text(text, {prep::UnicodeForm::Preserve, prep::Whitespace::Collapse});
-    for (size_t begin = 0; begin < words.size();) {
-        const auto end = words.find(' ', begin);
-        auto original = words.substr(begin, end - begin);
-        begin += original.size() + 1;
+    for (auto & original : text::split_words(text)) {
         auto normalized = normalize_word(original, options.normalization);
         if (normalized.empty()) continue;
         prepared.original_words.push_back(std::move(original));

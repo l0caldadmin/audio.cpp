@@ -1,10 +1,9 @@
+#include "engine/framework/text/word_segmentation.h"
 #include "engine/community_models/kale_tts/ettin_tokenizer.h"
 #include "engine/framework/text/codepoints.h"
 #include "engine/framework/text/preparation.h"
 
 #include "engine/framework/io/json.h"
-
-#include <utf8proc.h>
 
 #include <algorithm>
 #include <cmath>
@@ -14,28 +13,8 @@
 namespace engine::models::kale_tts {
 namespace {
 
-bool is_letter(char32_t c) {
-    const auto k = utf8proc_category(static_cast<utf8proc_int32_t>(c));
-    return k == UTF8PROC_CATEGORY_LU || k == UTF8PROC_CATEGORY_LL || k == UTF8PROC_CATEGORY_LT || k == UTF8PROC_CATEGORY_LM ||
-           k == UTF8PROC_CATEGORY_LO;
-}
-
-bool is_number(char32_t c) {
-    const auto k = utf8proc_category(static_cast<utf8proc_int32_t>(c));
-    return k == UTF8PROC_CATEGORY_ND || k == UTF8PROC_CATEGORY_NL || k == UTF8PROC_CATEGORY_NO;
-}
-
-// JavaScript's \s
-bool is_space(char32_t c) {
-    if (c == U'\t' || c == U'\n' || c == 0x0B || c == 0x0C || c == U'\r' || c == U' ' || c == 0xA0 || c == 0xFEFF || c == 0x2028 ||
-        c == 0x2029) {
-        return true;
-    }
-    return utf8proc_category(static_cast<utf8proc_int32_t>(c)) == UTF8PROC_CATEGORY_ZS;
-}
-
 bool is_other(char32_t c) {
-    return !is_space(c) && !is_letter(c) && !is_number(c);
+    return !text::is_javascript_whitespace(c) && !text::is_unicode_letter(c) && !text::is_unicode_number(c);
 }
 
 // The GPT-2 pre-tokenizer: 's|'t|'re|'ve|'m|'ll|'d| ?\p{L}+| ?\p{N}+| ?[^\s\p{L}\p{N}]+|\s+(?!\S)|\s+
@@ -43,7 +22,7 @@ std::vector<std::pair<size_t, size_t>> gpt2_split(const std::u32string & s) {
     std::vector<std::pair<size_t, size_t>> out;
     size_t i = 0;
     const size_t n = s.size();
-    auto run = [&](size_t from, bool (*keep)(char32_t)) {
+    auto run = [&](size_t from, auto keep) {
         size_t j = from;
         while (j < n && keep(s[j])) {
             ++j;
@@ -68,14 +47,14 @@ std::vector<std::pair<size_t, size_t>> gpt2_split(const std::u32string & s) {
         }
         const size_t start = i;
         const size_t body = (s[i] == U' ' && i + 1 < n) ? i + 1 : i;
-        if (is_letter(s[body])) {
-            i = run(body, is_letter);
-        } else if (is_number(s[body])) {
-            i = run(body, is_number);
+        if (text::is_unicode_letter(s[body])) {
+            i = run(body, text::is_unicode_letter);
+        } else if (text::is_unicode_number(s[body])) {
+            i = run(body, text::is_unicode_number);
         } else if (is_other(s[body])) {
             i = run(body, is_other);
         } else {
-            const size_t end = run(i, is_space);
+            const size_t end = run(i, text::is_javascript_whitespace);
             i = (end < n && end - i > 1) ? end - 1 : end;
         }
         out.emplace_back(start, i);
@@ -223,26 +202,11 @@ EttinTokenizer::Encoded EttinTokenizer::encode_normalized(const std::u32string &
 
 namespace {
 
-std::vector<std::u32string> split_words(const std::u32string & text) {
-    std::vector<std::u32string> words;
-    std::u32string current;
-    for (const char32_t c : text) {
-        if (is_space(c)) {
-            if (!current.empty()) words.push_back(current);
-            current.clear();
-        } else {
-            current.push_back(c);
-        }
-    }
-    if (!current.empty()) words.push_back(current);
-    return words;
-}
-
 std::u32string trim(const std::u32string & text) {
     size_t a = 0;
     size_t b = text.size();
-    while (a < b && is_space(text[a])) ++a;
-    while (b > a && is_space(text[b - 1])) --b;
+    while (a < b && text::is_javascript_whitespace(text[a])) ++a;
+    while (b > a && text::is_javascript_whitespace(text[b - 1])) --b;
     return text.substr(a, b - a);
 }
 
@@ -253,7 +217,8 @@ EttinInputs ettin_inputs(const EttinTokenizer & tokenizer, const std::string & t
     // In "e\u0301 x", NFC combines the first two codepoints into é. Using the
     // original offsets puts x one position too far right, leaving it with zero token weight.
     namespace prep = engine::text::normalization;
-    const auto words = split_words(engine::text::utf8_to_utf32(prep::normalize_unicode(text, prep::UnicodeForm::NFC)));
+    const auto words = text::split_words(text::utf8_to_utf32(prep::normalize_unicode(text, prep::UnicodeForm::NFC)),
+                                         text::WordSplit::JavascriptWhitespace);
     const auto before = trim(engine::text::utf8_to_utf32(prep::normalize_unicode(previous, prep::UnicodeForm::NFC)));
     const std::u32string prefix = before.empty() ? U"" : before + U" ";
     std::u32string full = prefix;

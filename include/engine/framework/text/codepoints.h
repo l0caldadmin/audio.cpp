@@ -69,6 +69,11 @@ inline constexpr CodepointRange fullwidth_lower{0xFF41, 0xFF5A};
 inline constexpr CodepointRange fullwidth_ascii_graphics{0xFF01, 0xFF5E};
 inline constexpr CodepointRange katakana_with_hiragana_offset{0x30A1, 0x30F6};
 
+// Unicode general categories L, N and M.
+bool is_unicode_letter(uint32_t cp) noexcept;
+bool is_unicode_number(uint32_t cp) noexcept;
+bool is_unicode_mark(uint32_t cp) noexcept;
+
 // Unicode general category C includes control, format, surrogate, private-use and unassigned codepoints.
 bool is_unicode_other(uint32_t cp) noexcept;
 
@@ -93,6 +98,11 @@ constexpr bool is_unicode_whitespace(uint32_t cp) noexcept {
     return (cp >= 0x09 && cp <= 0x0D) || cp == 0x20 ||
         cp == 0x85 || cp == 0xA0 || cp == 0x1680 || (cp >= 0x2000 && cp <= 0x200A) ||
         cp == 0x2028 || cp == 0x2029 || cp == 0x202F || cp == 0x205F || cp == 0x3000;
+}
+
+// ECMAScript whitespace and line terminators include BOM but exclude NEXT LINE.
+constexpr bool is_javascript_whitespace(uint32_t cp) noexcept {
+    return cp == 0xFEFF || (cp != 0x85 && is_unicode_whitespace(cp));
 }
 
 // Python str.isspace() also recognizes the four ASCII separators U+001C through U+001F.
@@ -125,6 +135,10 @@ struct CodepointSplitOptions {
     std::function<int64_t(const std::string &)> measure;
 };
 
+// Return the first scalar's byte width, or zero for empty or malformed input.
+// On failure the output is unchanged, so the caller can apply its recovery policy.
+size_t try_decode_first(std::string_view input, char32_t & value) noexcept;
+
 // Boundary access validates only the requested scalar. Empty input throws.
 char32_t first_codepoint(std::string_view input);
 char32_t last_codepoint(std::string_view input);
@@ -133,6 +147,7 @@ struct CodepointSpan {
     size_t start;
     size_t end;
     std::string_view text;
+    char32_t codepoint;
 };
 
 // Stateless UTF-8 processing backed by utf8proc. High-level operations return
@@ -173,9 +188,15 @@ std::vector<size_t> count_codepoints(std::u32string_view input,
 // Empty pattern lists count zero; empty patterns and invalid scalars are errors.
 size_t count_codepoint_sequences(std::u32string_view input,
     const std::vector<std::u32string_view> & sequences);
-struct CodepointReplacement {
+// Validate the replacement once, when a rule is constructed.
+class CodepointReplacement {
+public:
+    CodepointReplacement(CodepointRange range, std::string replacement);
+
+private:
     CodepointRange range;
     std::string replacement;
+    friend std::string replace_codepoints(std::string_view, const std::vector<CodepointReplacement> &);
 };
 
 // First matching range wins. Empty replacements delete. Inserted text is never rescanned.

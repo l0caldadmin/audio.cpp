@@ -39,6 +39,9 @@
 #define N_R0_Q8_0 2
 #define N_SG_Q8_0 4
 
+#define N_R0_FP8 2
+#define N_SG_FP8 4
+
 #define N_R0_MXFP4 2
 #define N_SG_MXFP4 2
 
@@ -212,12 +215,19 @@ typedef struct {
 typedef struct {
     int32_t  ne00;
     int32_t  ne01;
+    int32_t  ne02;
+    int32_t  ne03;
     uint64_t nb00;
     uint64_t nb01;
-    int32_t  ne0;
-    int32_t  ne1;
+    uint64_t nb02;
+    uint64_t nb03;
     uint64_t nb0;
     uint64_t nb1;
+    uint64_t nb2;
+    uint64_t nb3;
+    int32_t  alpha_i1;
+    int32_t  flat_32;
+    uint32_t flat_n;
 } ggml_metal_kargs_snake_1d;
 
 typedef struct {
@@ -628,6 +638,7 @@ typedef struct {
     int32_t  K_OC;
     int32_t  s0;
     int32_t  p0;
+    int32_t  out_cf;
 } ggml_metal_kargs_col2im_1d;
 
 typedef struct {

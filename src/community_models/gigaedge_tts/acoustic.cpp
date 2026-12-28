@@ -2,7 +2,7 @@
 
 #include "engine/framework/core/backend_weight_store.h"
 #include "engine/framework/debug/profiler.h"
-#include "engine/framework/modules/optimizations/conv1d_direct.h"
+#include "engine/framework/modules/conv1d_direct.h"
 #include "engine/framework/runtime/cache_slots.h"
 #include "engine/framework/sampling/noise.h"
 
@@ -1064,7 +1064,7 @@ GigaEdgeAcoustic::~GigaEdgeAcoustic() {
         state_->stats_graphs.clear();
         state_->dp_graphs.clear();
         state_->store.reset();
-        ggml_backend_free(state_->backend);
+        core::free_backend(state_->backend);
     }
 }
 
